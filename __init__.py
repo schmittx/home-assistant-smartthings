@@ -438,7 +438,7 @@ def create_devices(
         devices.values(), key=lambda d: d.device.parent_device_id or ""
     ):
         _LOGGER.debug(
-            "Creating device registry infomation\n- %s\n- %s\n- %s",
+            "Creating device registry information\n- %s\n- %s\n- %s",
             device.device.label,
             device.device.name,
             device.device.device_id,
@@ -536,8 +536,7 @@ def process_status(status: dict[str, ComponentStatus]) -> dict[str, ComponentSta
                 if "burner" in component:
                     burner_id = int(component.split("-")[-1])
                     component = f"burner-0{burner_id}"
-                if component in status:
-                    del status[component]
+                status.pop(component, None)
     for component_status in status.values():
         process_component_status(component_status)
     return status
