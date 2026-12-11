@@ -6,14 +6,11 @@ from typing import Any, cast
 from pysmartthings import Attribute, Capability, Command, DeviceEvent, SmartThings
 
 from homeassistant.components.light import (
-    ATTR_BRIGHTNESS,
-    ATTR_COLOR_MODE,
-    ATTR_COLOR_TEMP_KELVIN,
-    ATTR_HS_COLOR,
-    ATTR_TRANSITION,
     ColorMode,
     LightEntity,
     LightEntityFeature,
+    LightEntityStateAttribute,
+    LightServiceArgument,
     brightness_supported,
 )
 from homeassistant.core import HomeAssistant
@@ -104,25 +101,32 @@ class SmartThingsLight(SmartThingsEntity, LightEntity, RestoreEntity):
         """Run when entity about to be added to hass."""
         await super().async_added_to_hass()
         if (last_state := await self.async_get_last_extra_data()) is not None:
-            self._attr_color_mode = last_state.as_dict()[ATTR_COLOR_MODE]
+            self._attr_color_mode = last_state.as_dict()[
+                LightEntityStateAttribute.COLOR_MODE
+            ]
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn the light on."""
         tasks = []
         # Color temperature
-        if ATTR_COLOR_TEMP_KELVIN in kwargs:
-            tasks.append(self.async_set_color_temp(kwargs[ATTR_COLOR_TEMP_KELVIN]))
+        if LightServiceArgument.COLOR_TEMP_KELVIN in kwargs:
+            tasks.append(
+                self.async_set_color_temp(
+                    kwargs[LightServiceArgument.COLOR_TEMP_KELVIN]
+                )
+            )
         # Color
-        if ATTR_HS_COLOR in kwargs:
-            tasks.append(self.async_set_color(kwargs[ATTR_HS_COLOR]))
+        if LightServiceArgument.HS_COLOR in kwargs:
+            tasks.append(self.async_set_color(kwargs[LightServiceArgument.HS_COLOR]))
         if tasks:
             # Set temp/color first
             await asyncio.gather(*tasks)
 
         # Switch/brightness/transition
-        if ATTR_BRIGHTNESS in kwargs:
+        if LightServiceArgument.BRIGHTNESS in kwargs:
             await self.async_set_level(
-                kwargs[ATTR_BRIGHTNESS], kwargs.get(ATTR_TRANSITION, 0)
+                kwargs[LightServiceArgument.BRIGHTNESS],
+                kwargs.get(LightServiceArgument.TRANSITION, 0),
             )
         else:
             await self.execute_device_command(
@@ -133,8 +137,8 @@ class SmartThingsLight(SmartThingsEntity, LightEntity, RestoreEntity):
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Turn the light off."""
         # Switch/transition
-        if ATTR_TRANSITION in kwargs:
-            await self.async_set_level(0, int(kwargs[ATTR_TRANSITION]))
+        if LightServiceArgument.TRANSITION in kwargs:
+            await self.async_set_level(0, int(kwargs[LightServiceArgument.TRANSITION]))
         else:
             await self.execute_device_command(
                 Capability.SWITCH,

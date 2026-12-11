@@ -27,13 +27,6 @@ from pysmartthings.models import HealthStatus
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
-    ATTR_CONNECTIONS,
-    ATTR_HW_VERSION,
-    ATTR_MANUFACTURER,
-    ATTR_MODEL,
-    ATTR_SUGGESTED_AREA,
-    ATTR_SW_VERSION,
-    ATTR_VIA_DEVICE,
     CONF_ACCESS_TOKEN,
     CONF_TOKEN,
     EVENT_HOMEASSISTANT_STOP,
@@ -224,8 +217,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: SmartThingsConfigEntry) 
 
     def handle_deleted_device(device_id: str) -> None:
         """Handle a deleted device."""
-        dev_entry = device_registry.async_get_device(
-            identifiers={(DOMAIN, device_id)},
+        dev_entry = device_registry.async_get_device_by_identifier(
+            (DOMAIN, device_id), entry.entry_id
         )
         if dev_entry is not None:
             device_registry.async_update_device(
@@ -434,6 +427,7 @@ def create_devices(
     rooms: dict[str, str],
 ) -> None:
     """Create devices in the device registry."""
+    created_devices: dict[str, dr.DeviceEntry] = {}
     for device in sorted(
         devices.values(), key=lambda d: d.device.parent_device_id or ""
     ):
@@ -446,58 +440,66 @@ def create_devices(
         kwargs: dict[str, Any] = {}
         if device.device.hub is not None:
             kwargs = {
-                ATTR_SW_VERSION: device.device.hub.firmware_version,
-                ATTR_MODEL: device.device.hub.hardware_type,
+                "sw_version": device.device.hub.firmware_version,
+                "model": device.device.hub.hardware_type,
             }
             if device.device.hub.mac_address:
-                kwargs[ATTR_CONNECTIONS] = {
+                kwargs["connections"] = {
                     (dr.CONNECTION_NETWORK_MAC, device.device.hub.mac_address)
                 }
-        if device.device.parent_device_id and device.device.parent_device_id in devices:
-            kwargs[ATTR_VIA_DEVICE] = (DOMAIN, device.device.parent_device_id)
         if (ocf := device.device.ocf) is not None:
             kwargs.update(
                 {
-                    ATTR_MANUFACTURER: ocf.manufacturer_name,
-                    ATTR_MODEL: (
+                    "manufacturer": ocf.manufacturer_name,
+                    "model": (
                         (ocf.model_number.split("|")[0]) if ocf.model_number else None
                     ),
-                    ATTR_HW_VERSION: ocf.hardware_version,
-                    ATTR_SW_VERSION: ocf.firmware_version,
+                    "hw_version": ocf.hardware_version,
+                    "sw_version": ocf.firmware_version,
                 }
             )
         if (viper := device.device.viper) is not None:
             kwargs.update(
                 {
-                    ATTR_MANUFACTURER: viper.manufacturer_name,
-                    ATTR_MODEL: viper.model_name,
-                    ATTR_HW_VERSION: viper.hardware_version,
-                    ATTR_SW_VERSION: viper.software_version,
+                    "manufacturer": viper.manufacturer_name,
+                    "model": viper.model_name,
+                    "hw_version": viper.hardware_version,
+                    "sw_version": viper.software_version,
                 }
             )
         if device_info := DEVICE_INFO_MAP.get(device.device.name):
-            kwargs.update({ATTR_MANUFACTURER: device_info[0]})
-            kwargs.update({ATTR_MODEL: device_info[1]})
+            kwargs.update({"manufacturer": device_info[0]})
+            kwargs.update({"model": device_info[1]})
         if (
-            device_registry.async_get_device({(DOMAIN, device.device.device_id)})
+            device_registry.async_get_device_by_identifier(
+                (DOMAIN, device.device.device_id), entry.entry_id
+            )
             is None
         ):
             kwargs.update(
                 {
-                    ATTR_SUGGESTED_AREA: (
+                    "suggested_area": (
                         rooms.get(device.device.room_id)
                         if device.device.room_id
                         else None
                     )
                 }
             )
-        device_registry.async_get_or_create(
+        created_devices[device.device.device_id] = device_registry.async_get_or_create(
             config_entry_id=entry.entry_id,
             identifiers={(DOMAIN, device.device.device_id)},
             configuration_url="https://account.smartthings.com",
             name=device.device.label,
             **kwargs,
         )
+
+    for device in devices.values():
+        parent_device_id = device.device.parent_device_id
+        if parent_device_id and parent_device_id in devices:
+            device_registry.async_update_device(
+                created_devices[device.device.device_id].id,
+                via_device_id=created_devices[parent_device_id].id,
+            )
 
 
 KEEP_CAPABILITY_QUIRK: dict[

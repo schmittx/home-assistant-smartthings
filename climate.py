@@ -7,9 +7,6 @@ from typing import Any
 from pysmartthings import Attribute, Capability, Command, SmartThings
 
 from homeassistant.components.climate import (
-    ATTR_HVAC_MODE,
-    ATTR_TARGET_TEMP_HIGH,
-    ATTR_TARGET_TEMP_LOW,
     DEFAULT_MAX_TEMP,
     DEFAULT_MIN_TEMP,
     PRESET_BOOST,
@@ -21,11 +18,13 @@ from homeassistant.components.climate import (
     SWING_VERTICAL,
     ClimateEntity,
     ClimateEntityFeature,
+    ClimateServiceArgument,
     HVACAction,
     HVACMode,
 )
-from homeassistant.const import ATTR_TEMPERATURE, UnitOfTemperature
+from homeassistant.const import UnitOfTemperature
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -165,7 +164,9 @@ async def async_setup_entry(
         )
     )
     entities.extend(
-        SmartThingsHeatPumpZone(entry_data.client, device, component)
+        SmartThingsHeatPumpZone(
+            hass, entry_data.client, device, component, entry.entry_id
+        )
         for device in entry_data.devices.values()
         for component in device.status
         if component in {"INDOOR", "INDOOR1", "INDOOR2"}
@@ -230,7 +231,7 @@ class SmartThingsThermostat(SmartThingsEntity, ClimateEntity):
         """Set new operation mode and target temperatures."""
         hvac_mode = self.hvac_mode
         # Operation state
-        if operation_state := kwargs.get(ATTR_HVAC_MODE):
+        if operation_state := kwargs.get(ClimateServiceArgument.HVAC_MODE):
             await self.async_set_hvac_mode(operation_state)
             hvac_mode = operation_state
 
@@ -238,12 +239,12 @@ class SmartThingsThermostat(SmartThingsEntity, ClimateEntity):
         heating_setpoint = None
         cooling_setpoint = None
         if hvac_mode == HVACMode.HEAT:
-            heating_setpoint = kwargs.get(ATTR_TEMPERATURE)
+            heating_setpoint = kwargs.get(ClimateServiceArgument.TEMPERATURE)
         elif hvac_mode == HVACMode.COOL:
-            cooling_setpoint = kwargs.get(ATTR_TEMPERATURE)
+            cooling_setpoint = kwargs.get(ClimateServiceArgument.TEMPERATURE)
         else:
-            heating_setpoint = kwargs.get(ATTR_TARGET_TEMP_LOW)
-            cooling_setpoint = kwargs.get(ATTR_TARGET_TEMP_HIGH)
+            heating_setpoint = kwargs.get(ClimateServiceArgument.TARGET_TEMP_LOW)
+            cooling_setpoint = kwargs.get(ClimateServiceArgument.TARGET_TEMP_HIGH)
         tasks = []
         if heating_setpoint is not None:
             tasks.append(
@@ -457,7 +458,7 @@ class SmartThingsAirConditioner(SmartThingsEntity, ClimateEntity):
         """Set new target temperature."""
         tasks = []
         # operation mode
-        if operation_mode := kwargs.get(ATTR_HVAC_MODE):
+        if operation_mode := kwargs.get(ClimateServiceArgument.HVAC_MODE):
             if operation_mode == HVACMode.OFF:
                 tasks.append(self.async_turn_off())
             else:
@@ -472,7 +473,7 @@ class SmartThingsAirConditioner(SmartThingsEntity, ClimateEntity):
             self.execute_device_command(
                 Capability.THERMOSTAT_COOLING_SETPOINT,
                 Command.SET_COOLING_SETPOINT,
-                argument=kwargs[ATTR_TEMPERATURE],
+                argument=kwargs[ClimateServiceArgument.TEMPERATURE],
             )
         )
         await asyncio.gather(*tasks)
@@ -651,7 +652,14 @@ class SmartThingsHeatPumpZone(SmartThingsEntity, ClimateEntity):
 
     _attr_name = None
 
-    def __init__(self, client: SmartThings, device: FullDevice, component: str) -> None:
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        client: SmartThings,
+        device: FullDevice,
+        component: str,
+        entry_id: str,
+    ) -> None:
         """Init the class."""
         super().__init__(
             client,
@@ -668,7 +676,11 @@ class SmartThingsHeatPumpZone(SmartThingsEntity, ClimateEntity):
         self._attr_hvac_modes = self._determine_hvac_modes()
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, f"{device.device.device_id}_{component}")},
-            via_device=(DOMAIN, device.device.device_id),
+            via_device_id=dr.async_get_device_id_by_identifier(
+                hass,
+                (DOMAIN, device.device.device_id),
+                config_entry_id=entry_id,
+            ),
             name=f"{device.device.label} {component}",
         )
 
@@ -724,7 +736,7 @@ class SmartThingsHeatPumpZone(SmartThingsEntity, ClimateEntity):
         await self.execute_device_command(
             Capability.THERMOSTAT_COOLING_SETPOINT,
             Command.SET_COOLING_SETPOINT,
-            argument=kwargs[ATTR_TEMPERATURE],
+            argument=kwargs[ClimateServiceArgument.TEMPERATURE],
         )
 
     async def async_turn_on(self) -> None:
