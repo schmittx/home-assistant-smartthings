@@ -1,7 +1,5 @@
 """Support for sensors through the SmartThings cloud API."""
 
-from __future__ import annotations
-
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
@@ -218,9 +216,11 @@ CAPABILITY_TO_SENSORS: dict[
                 translation_key="audio_volume",
                 native_unit_of_measurement=PERCENTAGE,
                 deprecated=(
-                    lambda status: ("2025.10.0", "media_player")
-                    if Capability.AUDIO_MUTE in status
-                    else None
+                    lambda status: (
+                        ("2025.10.0", "media_player")
+                        if Capability.AUDIO_MUTE in status
+                        else None
+                    )
                 ),
             )
         ]
@@ -878,9 +878,11 @@ CAPABILITY_TO_SENSORS: dict[
                 device_class=SensorDeviceClass.TEMPERATURE,
                 state_class=SensorStateClass.MEASUREMENT,
                 deprecated=(
-                    lambda status: ("2025.12.0", "dhw")
-                    if Capability.CUSTOM_OUTING_MODE in status
-                    else None
+                    lambda status: (
+                        ("2025.12.0", "dhw")
+                        if Capability.CUSTOM_OUTING_MODE in status
+                        else None
+                    )
                 ),
                 component_fn=lambda component: component in {"freezer", "cooler"},
                 component_translation_key={
@@ -905,9 +907,11 @@ CAPABILITY_TO_SENSORS: dict[
                     THERMOSTAT_CAPABILITIES,
                 ],
                 deprecated=(
-                    lambda status: ("2025.12.0", "dhw")
-                    if Capability.CUSTOM_OUTING_MODE in status
-                    else None
+                    lambda status: (
+                        ("2025.12.0", "dhw")
+                        if Capability.CUSTOM_OUTING_MODE in status
+                        else None
+                    )
                 ),
             )
         ]

@@ -1,7 +1,5 @@
 """Support for binary sensors through the SmartThings cloud API."""
 
-from __future__ import annotations
-
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -66,9 +64,11 @@ CAPABILITY_TO_SENSORS: dict[
                 "cvroom": "cool_select_plus_door",
             },
             deprecated_fn=(
-                lambda status: "fridge_door"
-                if "freezer" in status and "cooler" in status
-                else None
+                lambda status: (
+                    "fridge_door"
+                    if "freezer" in status and "cooler" in status
+                    else None
+                )
             ),
         )
     },
