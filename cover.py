@@ -1,6 +1,6 @@
 """Support for covers through the SmartThings cloud API."""
 
-from typing import Any
+from typing import Any, override
 
 from pysmartthings import Attribute, Capability, Command, SmartThings
 
@@ -11,7 +11,6 @@ from homeassistant.components.cover import (
     CoverServiceArgument,
     CoverState,
 )
-from homeassistant.const import ATTR_BATTERY_LEVEL
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -64,7 +63,6 @@ class SmartThingsCover(SmartThingsEntity, CoverEntity):
             device,
             {
                 capability,
-                Capability.BATTERY,
                 Capability.WINDOW_SHADE_LEVEL,
                 Capability.SWITCH_LEVEL,
             },
@@ -89,14 +87,17 @@ class SmartThingsCover(SmartThingsEntity, CoverEntity):
         elif self.supports_capability(Capability.WINDOW_SHADE):
             self._attr_device_class = CoverDeviceClass.SHADE
 
+    @override
     async def async_close_cover(self, **kwargs: Any) -> None:
         """Close cover."""
         await self.execute_device_command(self.capability, Command.CLOSE)
 
+    @override
     async def async_open_cover(self, **kwargs: Any) -> None:
         """Open the cover."""
         await self.execute_device_command(self.capability, Command.OPEN)
 
+    @override
     async def async_set_cover_position(self, **kwargs: Any) -> None:
         """Move the cover to a specific position."""
         await self.execute_device_command(
@@ -105,6 +106,7 @@ class SmartThingsCover(SmartThingsEntity, CoverEntity):
             argument=kwargs[CoverServiceArgument.POSITION],
         )
 
+    @override
     def _update_attr(self) -> None:
         """Update the attrs of the cover."""
         attribute = {
@@ -124,24 +126,20 @@ class SmartThingsCover(SmartThingsEntity, CoverEntity):
                 Capability.WINDOW_SHADE_LEVEL, Attribute.SHADE_LEVEL
             )
 
-        # Deprecated, remove in 2025.10
-        self._attr_extra_state_attributes = {}
-        if self.supports_capability(Capability.BATTERY):
-            self._attr_extra_state_attributes[ATTR_BATTERY_LEVEL] = (
-                self.get_attribute_value(Capability.BATTERY, Attribute.BATTERY)
-            )
-
     @property
+    @override
     def is_opening(self) -> bool:
         """Return if the cover is opening or not."""
         return self._state == CoverState.OPENING
 
     @property
+    @override
     def is_closing(self) -> bool:
         """Return if the cover is closing or not."""
         return self._state == CoverState.CLOSING
 
     @property
+    @override
     def is_closed(self) -> bool | None:
         """Return if the cover is closed or not."""
         if self._state == CoverState.CLOSED:
